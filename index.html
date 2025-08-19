@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minesweeper Clone</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: Arial, sans-serif;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(8, 40px);
+            grid-template-rows: repeat(8, 40px);
+            gap: 1px;
+            margin-top: 20px;
+        }
+        .cell {
+            width: 40px;
+            height: 40px;
+            background-color: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .revealed {
+            background-color: #bbb;
+        }
+        .bomb {
+            background-color: #f00;
+        }
+        .flag {
+            background-color: #ff0;
+        }
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid" id="grid"></div>
+    <button onclick="initGame()">New Game</button>
+
+    <script>
+        const GRID_SIZE = 8;
+        const BOMB_COUNT = 10;
+        let grid = [];
+        let gameOver = false;
+
+        function initGame() {
+            grid = [];
+            gameOver = false;
+            const gridElement = document.getElementById('grid');
+            gridElement.innerHTML = '';
+
+            // Initialize empty grid
+            for (let i = 0; i < GRID_SIZE; i++) {
+                grid[i] = [];
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    grid[i][j] = {
+                        isBomb: false,
+                        isRevealed: false,
+                        isFlagged: false,
+                        neighborBombs: 0
+                    };
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.addEventListener('click', () => handleCellClick(i, j));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        toggleFlag(i, j);
+                    });
+                    gridElement.appendChild(cell);
+                }
+            }
+
+            // Place bombs randomly
+            let bombsPlaced = 0;
+            while (bombsPlaced < BOMB_COUNT) {
+                const row = Math.floor(Math.random() * GRID_SIZE);
+                const col = Math.floor(Math.random() * GRID_SIZE);
+                if (!grid[row][col].isBomb) {
+                    grid[row][col].isBomb = true;
+                    bombsPlaced++;
+                }
+            }
+
+            // Calculate neighbor bombs
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (!grid[i][j].isBomb) {
+                        grid[i][j].neighborBombs = countNeighborBombs(i, j);
+                    }
+                }
+            }
+        }
+
+        function countNeighborBombs(row, col) {
+            let count = 0;
+            for (let i = Math.max(0, row - 1); i <= Math.min(row + 1, GRID_SIZE - 1); i++) {
+                for (let j = Math.max(0, col - 1); j <= Math.min(col + 1, GRID_SIZE - 1); j++) {
+                    if (i !== row || j !== col) {
+                        if (grid[i][j].isBomb) {
+                            count++;
+                        }
+                    }
+                }
+            }
+            return count;
+        }
+
+        function handleCellClick(row, col) {
+            if (gameOver || grid[row][col].isRevealed || grid[row][col].isFlagged) {
+                return;
+            }
+
+            grid[row][col].isRevealed = true;
+
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+            cell.classList.add('revealed');
+
+            if (grid[row][col].isBomb) {
+                cell.classList.add('bomb');
+                cell.textContent = '💣';
+                gameOver = true;
+                revealAllBombs();
+                alert('Game Over! You hit a bomb.');
+            } else if (grid[row][col].neighborBombs > 0) {
+                cell.textContent = grid[row][col].neighborBombs;
+            } else {
+                // Auto-reveal empty neighbors
+                for (let i = Math.max(0, row - 1); i <= Math.min(row + 1, GRID_SIZE - 1); i++) {
+                    for (let j = Math.max(0, col - 1); j <= Math.min(col + 1, GRID_SIZE - 1); j++) {
+                        if (!grid[i][j].isRevealed && !grid[i][j].isFlagged) {
+                            handleCellClick(i, j);
+                        }
+                    }
+                }
+            }
+
+            checkWin();
+        }
+
+        function toggleFlag(row, col) {
+            if (gameOver || grid[row][col].isRevealed) {
+                return;
+            }
+
+            grid[row][col].isFlagged = !grid[row][col].isFlagged;
+            const cell = document.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+
+            if (grid[row][col].isFlagged) {
+                cell.classList.add('flag');
+                cell.textContent = '🚩';
+            } else {
+                cell.classList.remove('flag');
+                cell.textContent = '';
+            }
+        }
+
+        function revealAllBombs() {
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (grid[i][j].isBomb) {
+                        const cell = document.querySelector(`[data-row="${i}"][data-col="${j}"]`);
+                        cell.classList.add('revealed', 'bomb');
+                        cell.textContent = '💣';
+                    }
+                }
+            }
+        }
+
+        function checkWin() {
+            let unrevealedCells = 0;
+            for (let i = 0; i < GRID_SIZE; i++) {
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    if (!grid[i][j].isBomb && !grid[i][j].isRevealed) {
+                        unrevealedCells++;
+                    }
+                }
+            }
+
+            if (unrevealedCells === 0) {
+                gameOver = true;
+                alert('Congratulations! You won!');
+            }
+        }
+
+        // Initialize the game when the page loads
+        window.onload = initGame;
+    </script>
+</body>
+</html>
